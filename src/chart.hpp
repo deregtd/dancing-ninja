@@ -102,7 +102,7 @@ struct Song {
     std::vector<Chart> charts;
     std::vector<std::string> warnings;
     Microseconds sampleStart{}, sampleLength{12'000'000};
-    std::array<std::filesystem::path, 3> previewArtwork;
+    std::array<std::filesystem::path, 3> previewArtwork;  // Jacket, banner, background.
     std::vector<std::string> otherPacks{};
     std::array<double, 2> bpmRange{};
     Microseconds musicDuration{};

@@ -814,10 +814,11 @@ void findArtworkByFilename(Song& song)
 {
     const std::array stems{lower(toUtf8(song.source.stem())), lower(toUtf8(song.music.stem()))};
     constexpr std::array suffixes{"-jacket", "", "-bg"};
+    const auto first = std::ranges::all_of(song.previewArtwork, &fs::path::empty) ? 0 : suffixes.size() - 1;
     for (const auto& entry : fs::directory_iterator(song.source.parent_path())) {
         if (!isArtwork(entry.path()) || entry.is_symlink() || !entry.is_regular_file()) continue;
         const auto name = lower(toUtf8(entry.path().stem()));
-        for (std::size_t i = 0; i < suffixes.size(); ++i) {
+        for (std::size_t i = first; i < suffixes.size(); ++i) {
             if (std::ranges::none_of(stems, [&](const auto& stem) { return name == stem + suffixes[i]; })) continue;
             auto& artwork = song.previewArtwork[i];
             if (artwork.empty() || entry.path() < artwork) artwork = entry.path();
@@ -899,7 +900,7 @@ void resolveMedia(Song& song)
             }
         }
     }
-    if (std::ranges::all_of(song.previewArtwork, &fs::path::empty)) findArtworkByFilename(song);
+    if (song.previewArtwork.back().empty()) findArtworkByFilename(song);
     if (!song.video.empty()) {
         song.video = asset(song.source, toUtf8(song.video));
         if (song.video.empty()) song.warnings.push_back("Background video file unavailable");

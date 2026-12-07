@@ -135,6 +135,12 @@ void importTest()
            "warm reuse");
     expect(warm.songs.front().sampleStart == loaded.sampleStart && warm.songs.front().sampleLength == loaded.sampleLength
                && warm.songs.front().previewArtwork == loaded.previewArtwork, "preview metadata survives warm import");
+    write(song / "chart-bg.png", "");
+    const auto withBackground = loadLibrary(temp.path / "Songs", cache);
+    expect(withBackground.reused == 2
+               && withBackground.songs.front().previewArtwork[1] == loaded.previewArtwork[1]
+               && withBackground.songs.front().previewArtwork.back() == fs::canonical(song / "chart-bg.png"),
+           "find a local background alongside tagged artwork on warm import");
     const auto& warmChart = warm.songs.front().charts.front();
     expect(warmChart.freezes.front().ends == freezes.front().ends && warmChart.notes[1].holdTicks == n[1].holdTicks,
            "stop and hold timing survive warm import");

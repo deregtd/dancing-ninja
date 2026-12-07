@@ -908,7 +908,10 @@ public:
             tracks_[player]->sourceChart = player == 1 && other ? other : &steps;
             tracks_[player]->recordsGrade = !autoplay && !refining_;
         }
-        if (!refining_ && !song.video.empty()) video = std::make_unique<Video>(song.video);
+        if (!refining_) {
+            stillBackground = loadBackgroundArtwork();
+            if (!song.video.empty()) video = std::make_unique<Video>(song.video);
+        }
         if (autoplay) {
             for (int player = 0; player < count(); ++player) {
                 const auto& notes = track(player).chart.notes;
@@ -952,7 +955,8 @@ public:
                                            std::max<Microseconds>(0, original.length() - 1'000)),
                 std::max<Microseconds>(1'000, range.end + songOffsetMs * 1000LL), range.rate,
                 range.seek ? AudioCountIn{} : countInAtRecordingStart(original.track(0).chart, songOffsetMs)),
-          renderer(render), timelinePad_(original.timelinePad_), autoplay_(range.seek && original.autoplay_),
+          renderer(render), timelinePad_(original.timelinePad_), stillBackground(original.stillBackground),
+          autoplay_(range.seek && original.autoplay_),
           songOffsetMs_(songOffsetMs),
           fullSongLength_(original.length()), practice_(range)
     {
@@ -1189,7 +1193,7 @@ public:
     {
         audio.stop();
         video.reset();
-        texture.reset();
+        videoTexture.reset();
     }
 
     void feedAutoplay(Uint64 stamp, int offset)
@@ -1217,15 +1221,13 @@ public:
             const auto videoStarted = SDL_GetTicksNS();
             const auto videoTime = static_cast<Microseconds>((videoClock - song.videoStart) * song.videoRate);
             if (video->take(videoTime, frame)) {
-                if (!texture || frame.width != textureWidth || frame.height != textureHeight) {
-                    texture.reset(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING,
-                                                    frame.width, frame.height));
-                    verify(texture != nullptr, "Create video texture");
-                    textureWidth = frame.width;
-                    textureHeight = frame.height;
+                if (!videoTexture || frame.width != videoTexture->w || frame.height != videoTexture->h) {
+                    videoTexture.reset(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING,
+                                                         frame.width, frame.height));
+                    verify(videoTexture != nullptr, "Create video texture");
                 }
                 const int size = frame.width * frame.height;
-                verify(SDL_UpdateYUVTexture(texture.get(), nullptr, frame.pixels.data(), frame.width,
+                verify(SDL_UpdateYUVTexture(videoTexture.get(), nullptr, frame.pixels.data(), frame.width,
                            frame.pixels.data() + size, frame.width / 2,
                            frame.pixels.data() + size + size / 4, frame.width / 2), "Upload video");
                 ++videoFrames;
@@ -1314,12 +1316,12 @@ public:
 
     void draw(bool background, const Arrows& arrows, bool lapFinished = false, const Lesson* lesson = nullptr)
     {
-        if (texture && background) {
-            const float scale = std::max(width / static_cast<float>(textureWidth),
-                                         height / static_cast<float>(textureHeight));
-            const SDL_FRect dst{(width - textureWidth * scale) / 2, (height - textureHeight * scale) / 2,
-                                textureWidth * scale, textureHeight * scale};
-            SDL_RenderTexture(renderer, texture.get(), nullptr, &dst);
+        if (auto* artwork = background && videoTexture ? videoTexture.get() : stillBackground.get()) {
+            const float scale = std::max(width / static_cast<float>(artwork->w),
+                                         height / static_cast<float>(artwork->h));
+            const float w = artwork->w * scale, h = artwork->h * scale;
+            const SDL_FRect dst{(width - w) / 2, (height - h) / 2, w, h};
+            SDL_RenderTexture(renderer, artwork, nullptr, &dst);
             fill(renderer, 0, 0, width, height, {5, 11, 23, 118});
         }
         fill(renderer, 0, 0, width, 54, {7, 17, 27, 242});
@@ -1359,6 +1361,23 @@ public:
     SongCalibration refinement;
 
 private:
+    std::shared_ptr<SDL_Texture> loadBackgroundArtwork() const
+    {
+        const auto& path = song.previewArtwork.back();
+        if (path.empty()) return {};
+        try {
+            const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> pixels(
+                decodeArtwork(path, 960), SDL_DestroySurface);
+            verify(pixels != nullptr, "Decode song background");
+            auto* artwork = SDL_CreateTextureFromSurface(renderer, pixels.get());
+            verify(artwork != nullptr, "Create song background texture");
+            return {artwork, SDL_DestroyTexture};
+        } catch (const std::exception& error) {
+            std::cerr << "Song background: " << error.what() << '\n';
+            return {};
+        }
+    }
+
     Microseconds replayElapsed(Uint64 stamp) const
     {
         return static_cast<Microseconds>(stamp / 1000) - static_cast<Microseconds>(replayClock_ / 1000);
@@ -1807,9 +1826,10 @@ private:
     const int timelinePad_;
     std::vector<std::unique_ptr<PlayTrack>> tracks_;
     std::unique_ptr<Video> video;
-    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> texture{nullptr, SDL_DestroyTexture};
+    std::shared_ptr<SDL_Texture> stillBackground;
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> videoTexture{nullptr, SDL_DestroyTexture};
     VideoFrame frame;
-    int textureWidth{}, textureHeight{}, videoFrames{}, edges{};
+    int videoFrames{}, edges{};
     std::size_t nextDemo{};
     std::vector<AutoEdge> demo;
     Microseconds time{};

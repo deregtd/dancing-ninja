@@ -4,6 +4,7 @@
 #include "grades.hpp"
 #include "judge.hpp"
 #include "learning.hpp"
+#include "menu_input.hpp"
 #include "menu_motion.hpp"
 #include "scroll_speed.hpp"
 #include "replay.hpp"
@@ -793,6 +794,21 @@ void menuMotionTest()
            "the option wheel can scroll across its seam in both directions");
 }
 
+void menuPadPressTest()
+{
+    constexpr std::uint64_t start = 1'000'000'000;
+    MenuPadPress right, left, otherPadRight;
+    expect(right.press(start) && right.release(), "a pad tap moves on release");
+    expect(!right.press(start + 60'000'000) && !right.release(), "a quick re-hit adds no move");
+    expect(left.press(start + 80'000'000) && left.release(), "a different direction can move immediately");
+    expect(otherPadRight.press(start + 90'000'000) && otherPadRight.release(), "each pad has its own window");
+    expect(!right.press(start + scrollRepeatDelay - 1) && !right.release(), "the window covers the initial hold delay");
+    expect(right.press(start + scrollRepeatDelay) && right.release(), "re-hits do not extend the original window");
+    expect(right.press(start + 2 * scrollRepeatDelay), "a repeatable direction can begin a new hold");
+    right.consumeRelease();
+    expect(!right.release(), "a move on press does not add another move on release");
+}
+
 void footworkTest()
 {
     using enum Foot;
@@ -1540,6 +1556,7 @@ int main()
         subdivisionTest();
         sessionTest();
         menuMotionTest();
+        menuPadPressTest();
         footworkTest();
         pointersAndGradesTest();
         chartPreviewStatsTest();

@@ -5,6 +5,7 @@
 #include "grades.hpp"
 #include "judge.hpp"
 #include "media.hpp"
+#include "menu_input.hpp"
 #include "menu_motion.hpp"
 #include "pads.hpp"
 #include "path.hpp"
@@ -68,7 +69,6 @@ constexpr Uint64 menuTransitionTime = 350'000'000;
 constexpr Uint64 songTransitionTime = 750'000'000;
 constexpr Uint64 perfectComboTime = 1'050'000'000;
 constexpr Uint64 songChordGrace = 60'000'000;
-constexpr Uint64 scrollRepeatDelay = 300'000'000;
 constexpr Uint64 scrollRepeatInterval = 95'000'000;
 constexpr float padPanelWidth = 296;
 constexpr float padPanelHeight = 24;
@@ -4330,6 +4330,7 @@ private:
         if (menu.column % 2) {
             padDown = {};
             padChord = {};
+            menuPadPresses = {};
             pads.beginControl({menu.column / 2, menu.row});
         } else {
             menu.keyboardCapture = true;
@@ -4371,6 +4372,7 @@ private:
         if (!pads.swapAssignments()) return;
         std::swap(padDown[0], padDown[1]);
         std::swap(padChord[0], padChord[1]);
+        std::swap(menuPadPresses[0], menuPadPresses[1]);
         std::swap(lastPadStart[0], lastPadStart[1]);
     }
 
@@ -4425,8 +4427,9 @@ private:
         if (directionHold) finishDirectionHold(pad);
         const bool pending = area == ScrollArea::songs;
         if (!pending) menuDirection(lane, pad);
-        directionHold = DirectionHold{area, lane, key,
-                                      timestamp + (pending ? songChordGrace : scrollRepeatDelay), pending};
+        const auto repeatAt = timestamp + scrollRepeatDelay;
+        directionHold = DirectionHold{area, lane, key, pending ? timestamp + songChordGrace : repeatAt,
+                                      repeatAt, pending};
     }
 
     void clearDirectionHold(int pad) { directionHolds[pad].reset(); }
@@ -4445,33 +4448,45 @@ private:
         return directionHold->key == keyboard.key(pad, 3 - lane);
     }
 
-    bool scrollPadEdge(const PadEdge& edge)
+    void releasePadDirectionHold(const PadEdge& edge, std::optional<ScrollArea> area)
     {
-        auto& handled = scrollPadPresses[edge.pad][edge.lane];
+        auto& held = directionHolds[edge.pad];
+        if (!held || held->key != SDL_SCANCODE_UNKNOWN || held->lane != edge.lane) return;
+        if (area != held->area || !menuPadPresses[edge.pad][edge.lane].debouncing(edge.timestamp)) {
+            finishDirectionHold(edge.pad);
+        } else if (std::exchange(held->pending, false)) {
+            // A tap commits immediately. A re-press can resume the original repeat deadline.
+            held->moveAt = held->firstRepeatAt;
+            menuDirection(edge.lane, edge.pad);
+        }
+    }
+
+    void menuPadDirectionEdge(const PadEdge& edge, bool moveOnRelease, bool canNavigate)
+    {
+        auto& chord = padChord[edge.pad];
         const auto area = repeatArea(edge.pad);
         const bool horizontal = edge.lane == 0 || edge.lane == 3;
         if (!edge.down) {
-            const auto& directionHold = directionHolds[edge.pad];
-            if (directionHold && directionHold->key == SDL_SCANCODE_UNKNOWN && directionHold->lane == edge.lane)
-                finishDirectionHold(edge.pad);
-            return std::exchange(handled, false) || (horizontal && area.has_value());
+            releasePadDirectionHold(edge, area);
+            if (!chord && canNavigate && moveOnRelease && !(horizontal && area)) menuDirection(edge.lane, edge.pad);
+            return;
         }
-        if (padChord[edge.pad]) return false;
-        if (area == ScrollArea::dancerName) {
-            handled = true;
-            beginDirectionHold(edge.lane, edge.pad, *area, edge.timestamp);
-            return true;
-        }
-        if (!horizontal || !area) return false;
-        handled = true;
+        auto& press = menuPadPresses[edge.pad][edge.lane];
+        const bool firstPress = press.press(edge.timestamp);
         const auto& down = padDown[edge.pad];
-        if (*area == ScrollArea::songs && down[0] && down[3]) {
-            padChord[edge.pad] = true;
-            selectPressed(edge.pad);
-            return true;
+        if (!chord && area && (horizontal || *area == ScrollArea::dancerName)) {
+            press.consumeRelease();
+            if (*area == ScrollArea::songs && down[0] && down[3]) {
+                chord = true;
+                selectPressed(edge.pad);
+            } else if (firstPress) {
+                beginDirectionHold(edge.lane, edge.pad, *area, edge.timestamp);
+            }
+        } else if (!chord && down[1] && down[2]
+                   && (!quick || dancerPickers[edge.pad] || canOpenJoinPicker(edge.pad))) {
+            chord = true;
+            startPressed(edge.pad);
         }
-        beginDirectionHold(edge.lane, edge.pad, *area, edge.timestamp);
-        return true;
     }
 
     void updateMenuHolds(Uint64 now)
@@ -4484,10 +4499,14 @@ private:
             auto& held = *directionHold;
             if (repeatArea(pad) != held.area) {
                 directionHold.reset();
+            } else if (held.key == SDL_SCANCODE_UNKNOWN && !padDown[pad][held.lane]) {
+                if (!menuPadPresses[pad][held.lane].debouncing(now)) directionHold.reset();
             } else if (now >= held.moveAt) {
+                if (std::exchange(held.pending, false)) {
+                    held.moveAt = held.key == SDL_SCANCODE_UNKNOWN ? held.firstRepeatAt
+                        : now + (scrollRepeatDelay - songChordGrace);
+                } else held.moveAt = now + scrollRepeatInterval;
                 menuDirection(held.lane, pad);
-                held.moveAt = now + (held.pending ? scrollRepeatDelay - songChordGrace : scrollRepeatInterval);
-                held.pending = false;
             }
         }
     }
@@ -4530,6 +4549,8 @@ private:
     void padEdge(const PadEdge& edge)
     {
         if (capturingControl()) return;
+        const bool moveOnRelease = edge.lane < padStart && !edge.down
+            && menuPadPresses[edge.pad][edge.lane].release();
         auto& cancelled = unreadyPadPresses[edge.pad][edge.lane];
         if (!edge.down && std::exchange(cancelled, false)) return;
         if (edge.lane != padStart && confirmed[edge.pad]) {
@@ -4537,7 +4558,6 @@ private:
             else if (edge.lane < padStart) {
                 auto& down = padDown[edge.pad];
                 down[edge.lane] = false;
-                scrollPadPresses[edge.pad][edge.lane] = false;
                 if (std::ranges::none_of(down, [](bool state) { return state; })) padChord[edge.pad] = false;
             }
             return;
@@ -4546,7 +4566,6 @@ private:
             if (edge.lane < padStart) {
                 auto& down = padDown[edge.pad];
                 down[edge.lane] = edge.down;
-                scrollPadPresses[edge.pad][edge.lane] = false;
                 padChord[edge.pad] = std::ranges::any_of(down, [](bool state) { return state; });
             }
             return;
@@ -4558,15 +4577,9 @@ private:
         }
         auto& down = padDown[edge.pad];
         down[edge.lane] = edge.down;
-        const bool scrollHandled = scrollPadEdge(edge);
         auto& chord = padChord[edge.pad];
         if (dancerPickers[edge.pad] || (play && canOpenJoinPicker(edge.pad))) {
-            if (!scrollHandled && edge.down && !chord && down[1] && down[2]) {
-                chord = true;
-                startPressed(edge.pad);
-            } else if (!scrollHandled && !edge.down && !chord && dancerPickers[edge.pad]) {
-                menuDirection(edge.lane, edge.pad);
-            }
+            menuPadDirectionEdge(edge, moveOnRelease, dancerPickers[edge.pad].has_value());
         } else if (calibration) {
             chord = std::ranges::any_of(down, [](bool state) { return state; });
             if (edge.down && calibration->active) calibration->tap(edge.timestamp, edge.lane, edge.pad);
@@ -4580,12 +4593,7 @@ private:
                           edge.down || keyboardHeld(edge.lane, edge.pad), edge.pad, edge.down);
         } else if (play && !results && !lapMenuOpen() && !pauseMenuOpen()) {
             chord = std::ranges::any_of(down, [](bool state) { return state; });
-        } else if (!scrollHandled && (!quick || canOpenJoinPicker(edge.pad)) && edge.down && !chord && down[1] && down[2]) {
-            chord = true;
-            startPressed(edge.pad);
-        } else if (!scrollHandled && !edge.down && !chord) {
-            menuDirection(edge.lane, edge.pad);
-        }
+        } else menuPadDirectionEdge(edge, moveOnRelease, true);
         if (std::ranges::none_of(down, [](bool state) { return state; })) chord = false;
     }
 
@@ -4734,6 +4742,7 @@ private:
             selectStarted = {};
             startStarted = {};
             directionHolds = {};
+            menuPadPresses = {};
             if (launchingPlayback()) {
                 screenTransition.reset();
                 confirmed.fill(false);
@@ -4898,6 +4907,7 @@ private:
             startStarted = {};
             padDown = {};
             padChord = {};
+            menuPadPresses = {};
             pads.begin(key.scancode == SDL_SCANCODE_1 ? 0 : 1);
         } else if (results && screen != MenuScreen::learning && !practicePicker && !beforeSongSync
                    && key.scancode == SDL_SCANCODE_R && !key.repeat) {
@@ -6835,12 +6845,12 @@ private:
         ScrollArea area;
         int lane;
         SDL_Scancode key;
-        Uint64 moveAt;
+        Uint64 moveAt, firstRepeatAt;
         bool pending;
     };
     std::array<std::optional<DirectionHold>, 2> directionHolds;
     std::array<bool, SDL_SCANCODE_COUNT> menuKeyPresses{};
-    std::array<std::array<bool, 4>, 2> scrollPadPresses{};
+    std::array<std::array<MenuPadPress, 4>, 2> menuPadPresses{};
     std::array<Uint64, 2> lastPadStart{};
     std::array<std::optional<Uint64>, 2> selectStarted, startStarted;
     std::array<bool, 2> padChord{};

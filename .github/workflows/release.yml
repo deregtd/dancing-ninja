@@ -1,0 +1,393 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign_macos:
+        description: Build and notarize private macOS test artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Allocate versions in one release run at a time. PRs and test runs can build independently.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'dancing-ninja-release' || github.run_id }}
+  queue: max
+
+jobs:
+  ffmpeg_source:
+    name: Prepare FFmpeg source and build recipe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tools/build-release-ffmpeg.sh source build-release-ffmpeg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dancing-ninja-ffmpeg-source
+          path: build-release-ffmpeg/ffmpeg-source.tar.xz
+          if-no-files-found: error
+          compression-level: 0
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: ffmpeg_source
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm-slim
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    defaults:
+      run:
+        shell: bash
+    env:
+      PACKAGE: dancing-ninja-linux-${{ matrix.arch }}
+      SDL_REVISION: f5e5f6588921eed3d7d048ce43d9eb1ff0da0ffc # SDL 3.2.30
+    steps:
+      - name: Install Debian build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates cmake curl git ninja-build pkg-config xz-utils \
+            nasm patchelf zlib1g-dev \
+            libfreetype-dev libsqlite3-dev libasound2-dev libdbus-1-dev libdecor-0-dev \
+            libgl1-mesa-dev libpulse-dev libudev-dev libwayland-dev libxkbcommon-dev \
+            libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev libxrandr-dev \
+            libxss-dev libxtst-dev wayland-protocols
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dancing-ninja-ffmpeg-source
+          path: build-release-ffmpeg
+      - name: Build LGPL FFmpeg
+        run: bash tools/build-release-ffmpeg.sh build build-release-ffmpeg 2
+      - name: Build SDL
+        run: |
+          git init build-sdl-source
+          git -C build-sdl-source fetch --depth 1 https://github.com/libsdl-org/SDL.git "$SDL_REVISION"
+          git -C build-sdl-source checkout --detach FETCH_HEAD
+          cmake -S build-sdl-source -B build-sdl -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/build-sdl-install" -DSDL_SHARED=OFF -DSDL_STATIC=ON \
+            -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build build-sdl --parallel 2
+          cmake --install build-sdl
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.97.1
+      - name: Build, test, and package
+        run: |
+          ffmpeg="$PWD/build-release-ffmpeg/install"
+          export PKG_CONFIG_PATH="$ffmpeg/lib/pkgconfig"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/build-sdl-install"
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          stage="$PWD/build-release/$PACKAGE"
+          cmake --install build --prefix "$stage"
+          mkdir -p "$stage/lib"
+          cp -a "$ffmpeg"/lib/*.so.* "$stage/lib/"
+          patchelf --set-rpath '$ORIGIN/lib' "$stage/dancing-ninja"
+          find "$stage/lib" -type f -name '*.so.*' -exec patchelf --set-rpath '$ORIGIN' {} \;
+          cp -R build-release-ffmpeg/notices "$stage/"
+          mkdir -p dist
+          tar -cJf "dist/$PACKAGE.tar.xz" -C build-release "$PACKAGE"
+          mkdir -p build-release-check
+          tar -xJf "dist/$PACKAGE.tar.xz" -C build-release-check
+          verified="$PWD/build-release-check/$PACKAGE"
+          env -u LD_LIBRARY_PATH bash tools/check-release-ffmpeg.sh "$verified/dancing-ninja" "$verified"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PACKAGE }}
+          path: dist/*.tar.xz
+          if-no-files-found: error
+          compression-level: 0
+
+  macos:
+    name: macOS (${{ matrix.arch }})
+    needs: ffmpeg_source
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    env:
+      PACKAGE: dancing-ninja-macos-${{ matrix.arch }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Homebrew build dependencies
+        run: brew install dylibbundler freetype nasm pkgconf sdl3 sqlite
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dancing-ninja-ffmpeg-source
+          path: build-release-ffmpeg
+      - name: Build LGPL FFmpeg
+        run: bash tools/build-release-ffmpeg.sh build build-release-ffmpeg 3
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.97.1
+      - name: Build, test, and package
+        run: |
+          export PKG_CONFIG_PATH="$PWD/build-release-ffmpeg/install/lib/pkgconfig"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix sdl3);$(brew --prefix sqlite)"
+          cmake --build build --parallel 3
+          ctest --test-dir build --output-on-failure
+          cmake --build build --target dancing_ninja_macos_app
+          mkdir -p build-release dist
+          app="$PWD/build-release/Dancing Ninja.app"
+          ditto "build/Dancing Ninja.app" "$app"
+          cp -R build-release-ffmpeg/notices "$app/Contents/Resources/"
+          dylibbundler -od -b -x "$app/Contents/MacOS/dancing-ninja" \
+            -d "$app/Contents/Frameworks" -p '@executable_path/../Frameworks/' \
+            -s "$(brew --prefix sdl3)/lib" -s "$PWD/build-release-ffmpeg/install/lib" <<< quit
+          find "$app/Contents/Frameworks" -type f -name '*.dylib' -exec codesign --force --sign - {} +
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "dist/$PACKAGE.zip"
+          ditto -x -k "dist/$PACKAGE.zip" build-release-check
+          verified="$PWD/build-release-check/Dancing Ninja.app/Contents"
+          bash tools/check-release-ffmpeg.sh "$verified/MacOS/dancing-ninja" "$verified/Resources"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-build-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  macos_sign:
+    name: Sign and notarize macOS (${{ matrix.arch }})
+    if: >-
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_macos)
+    needs: macos
+    runs-on: ${{ matrix.runner }}
+    environment: macos-signing
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    env:
+      PACKAGE: dancing-ninja-macos-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
+        with:
+          name: macos-build-${{ matrix.arch }}
+          path: build-unsigned
+      - name: Sign, notarize, and verify the release archive
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
+          MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for name in APPLE_TEAM_ID MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64 \
+            MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD APP_STORE_CONNECT_API_KEY_ID \
+            APP_STORE_CONNECT_API_ISSUER_ID APP_STORE_CONNECT_API_PRIVATE_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              printf '::error::Set %s in the macos-signing environment\n' "$name"
+              exit 1
+            fi
+          done
+
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/dancing-ninja-signing.XXXXXX")"
+          export MACOS_SIGNING_KEYCHAIN="$signing_dir/signing.keychain-db"
+          export APP_STORE_CONNECT_API_PRIVATE_KEY_PATH="$signing_dir/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          trap 'security delete-keychain "$MACOS_SIGNING_KEYCHAIN" >/dev/null 2>&1 || true; rm -rf "$signing_dir"' EXIT
+          certificate="$signing_dir/certificate.p12"
+          keychain_password="$(openssl rand -hex 32)"
+          printf '%s' "$MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64" | base64 -D > "$certificate"
+          printf '%s\n' "$APP_STORE_CONNECT_API_PRIVATE_KEY" > "$APP_STORE_CONNECT_API_PRIVATE_KEY_PATH"
+          security create-keychain -p "$keychain_password" "$MACOS_SIGNING_KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$MACOS_SIGNING_KEYCHAIN"
+          security unlock-keychain -p "$keychain_password" "$MACOS_SIGNING_KEYCHAIN"
+          security import "$certificate" -f pkcs12 -k "$MACOS_SIGNING_KEYCHAIN" \
+            -P "$MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s \
+            -k "$keychain_password" "$MACOS_SIGNING_KEYCHAIN"
+          security list-keychains -d user -s "$MACOS_SIGNING_KEYCHAIN"
+          MACOS_SIGNING_IDENTITY="$(
+            security find-identity -v -p codesigning "$MACOS_SIGNING_KEYCHAIN" |
+              awk -v team="$APPLE_TEAM_ID" '/Developer ID Application:/ && index($0, "(" team ")") {print $2}'
+          )"
+          if [[ ! "$MACOS_SIGNING_IDENTITY" =~ ^[0-9A-F]{40}$ ]]; then
+            printf '::error::Expected one Developer ID Application identity for the configured team\n'
+            exit 1
+          fi
+          export MACOS_SIGNING_IDENTITY
+          rm "$certificate"
+          unset MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64 MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD APP_STORE_CONNECT_API_PRIVATE_KEY
+
+          ditto -x -k "build-unsigned/$PACKAGE.zip" build-signing
+          bash tools/sign-macos-release.sh "build-signing/Dancing Ninja.app" "dist/$PACKAGE.zip"
+          ditto -x -k "dist/$PACKAGE.zip" build-release-check
+          verified="$PWD/build-release-check/Dancing Ninja.app/Contents"
+          bash tools/check-release-ffmpeg.sh "$verified/MacOS/dancing-ninja" "$verified/Resources"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PACKAGE }}
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    name: Windows (x86_64)
+    needs: ffmpeg_source
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env:
+      PACKAGE: dancing-ninja-windows-x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            zip
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-freetype
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-zlib
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dancing-ninja-ffmpeg-source
+          path: build-release-ffmpeg
+      - name: Build LGPL FFmpeg
+        shell: msys2 {0}
+        run: bash tools/build-release-ffmpeg.sh build build-release-ffmpeg 4
+      - name: Build, test, and package
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          ffmpeg="$PWD/build-release-ffmpeg/install"
+          export PKG_CONFIG_PATH="$(cygpath -m "$ffmpeg/lib/pkgconfig")"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          stage="$PWD/build-release/$PACKAGE"
+          cmake --install build --prefix "$(cygpath -m "$stage")"
+          cp -- "$ffmpeg"/bin/*.dll "$stage/"
+          bash tools/bundle-windows-runtime.sh "$stage" "$MINGW_PREFIX/bin"
+          cp -R build-release-ffmpeg/notices "$stage/"
+          cp "$MINGW_PREFIX/share/licenses/zlib/LICENSE" "$stage/notices/zlib-LICENSE.txt"
+          mkdir -p dist
+          (cd build-release && zip -q -r "../dist/$PACKAGE.zip" "$PACKAGE")
+          mkdir -p build-release-check
+          (cd build-release-check && cmake -E tar xf "../dist/$PACKAGE.zip")
+          verified="$PWD/build-release-check/$PACKAGE"
+          system="$(cygpath -u "$WINDIR")"
+          PATH="$system/System32:$system:/usr/bin" \
+            /usr/bin/bash tools/check-release-ffmpeg.sh "$verified/dancing-ninja.exe" "$verified"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PACKAGE }}
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish GitHub release
+    if: github.event_name == 'push' && !github.event.deleted
+    needs: [linux, macos_sign, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          pattern: 'dancing-ninja-*'
+          merge-multiple: true
+      - name: Publish verified archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tag=$(python3 tools/next-release-version.py "$commit")
+            [[ -n "$tag" ]] || exit 0
+          else
+            tag=$GITHUB_REF_NAME
+          fi
+
+          cp packs/ddr-arcade/ddr-arcade.dancing-ninja-pointers.tsv dist/
+          test -s dist/ffmpeg-source.tar.xz
+          (cd dist && sha256sum -- *.tar.xz *.zip *.tsv > SHA256SUMS.txt)
+          printf 'These downloads use FFmpeg under LGPL 2.1 or later. [Corresponding FFmpeg source and build recipe](https://github.com/%s/releases/download/%s/ffmpeg-source.tar.xz).\n' \
+            "$GITHUB_REPOSITORY" "$tag" > build-release-notes.md
+
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ $(git rev-parse "refs/tags/$tag^{commit}") != "$commit" ]]; then
+              printf '::error::Tag %s already points to a different commit\n' "$tag"
+              exit 1
+            fi
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$tag" -f "sha=$commit" --silent
+          fi
+
+          if draft=$(gh release view "$tag" --json isDraft --jq '.isDraft' --repo "$GITHUB_REPOSITORY"); then
+            if [[ "$draft" == true ]]; then
+              gh release upload "$tag" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+              printf '\n' >> build-release-notes.md
+              gh release view "$tag" --json body --jq .body --repo "$GITHUB_REPOSITORY" >> build-release-notes.md
+              gh release edit "$tag" --draft=false --notes-file build-release-notes.md --repo "$GITHUB_REPOSITORY"
+            else
+              printf 'Release %s is already published.\n' "$tag"
+            fi
+          else
+            gh release create "$tag" dist/* --verify-tag --generate-notes --notes-file build-release-notes.md \
+              --title "Dancing Ninja $tag" --repo "$GITHUB_REPOSITORY"
+          fi

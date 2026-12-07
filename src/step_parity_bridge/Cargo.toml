@@ -1,0 +1,11 @@
+[package]
+name = "dancing_ninja_step_parity"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+rssp-core = { git = "https://github.com/pnn64/rssp.git", rev = "9e52485381d055f10012e59d3053e07f65b1cd06" }

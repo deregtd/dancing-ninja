@@ -19,40 +19,44 @@ constexpr std::array<Lesson, lessonCount> catalog{{
     {quarterTiming, "quarter-timing", "Quarter-note timing", "Step on the kick. Use the live timing mark to adjust your next step.",
      1, 0, LessonGoal::grade, 80},
     {firstSong, "first-song", "First song", "Take one step when the arrow reaches the target. Count along during the rests.",
-     1, 1, LessonGoal::grade, 80},
+     1, 1, LessonGoal::grade, 80, {"AFTER THE GAME OF LOVE", "Beginner", {}, 60, 108}},
     {alternating, "alternate", "Alternate feet", "Switch feet on each arrow. Take your time reading the next panel.",
-     2, 0, LessonGoal::grade, 84},
+     2, 0, LessonGoal::grade, 84, {"Playa (Original Mix)", "Beginner", {}, 76, 108}},
     {jumps, "jumps", "Jumps", "Land both arrows together. Find your balance before the next step.",
-     2, 1, LessonGoal::grade, 82},
+     2, 1, LessonGoal::grade, 82, {"CUTIE CHASER(MORNING MIX)", "Beginner", {}, 144, 168}},
     {holds, "holds", "Holds", "Keep the hold down to its tail. Use your free foot for the other taps.",
-     2, 2, LessonGoal::holds, 80},
+     2, 2, LessonGoal::holds, 80, {"SO IN LOVE", "Easy", "Basic", 44, 76}},
     {sideToSide, "side-to-side", "Side-to-side walk", "Shift from Left to Right, then rest before the next pair.",
-     3, 0, LessonGoal::grade, 84},
+     3, 0, LessonGoal::grade, 84, {"DO ME (H.I.G.E.O. MIX)", "Beginner", {}, 37, 68,
+     "Shift your weight from Left to Right. Give each panel its own foot."}},
     {forwardAndBack, "forward-and-back", "Forward and back", "Give each foot its own panel. Walk between Up and Down in short pairs.",
-     3, 1, LessonGoal::grade, 84},
+     3, 1, LessonGoal::grade, 84, {"Let the beat hit em!(CLASSIC R&B STYLE)", "Beginner", {}, 102, 118,
+     "Give each foot its own panel. Walk between Up and Down every other beat."}},
     {quarterCombos, "quarter-combos", "Quarter-note combos", "Step once per beat for two or three steps, then take a breath.",
-     3, 2, LessonGoal::grade, 86},
+     3, 2, LessonGoal::grade, 86, {"That's The Way (I Like It)", "Easy", "Basic", 56, 88}},
     {eighths, "eighths", "Eighth notes", "Count one-and-two. Try three steps in that rhythm, then rest before the next group.",
-     3, 3, LessonGoal::grade, 86},
+     3, 3, LessonGoal::grade, 86, {"DREAM A DREAM", "Medium", "Standard", 100, 120}},
     {eighthTiming, "eighth-timing", "Eighth-note timing", "Count one-and-two-and. Match the kick and the offbeat, and aim for the center of the graph.",
      3, 4, LessonGoal::grade, 88},
     {crossovers, "crossovers", "Crossovers", "Turn at the hips so one foot can reach across. Then unwind.",
-     4, 0, LessonGoal::grade, 92},
+     4, 0, LessonGoal::grade, 92, {"STRICTLY BUSINESS", "Easy", "Basic", 84, 116}},
     {gallops, "gallops", "Gallops", "Step twice a sixteenth apart. Finish on the beat, then start on it. Repeat both halfway between beats.",
-     4, 1, LessonGoal::grade, 100},
+     4, 1, LessonGoal::grade, 100, {"COW GIRL", "Hard", "Expert", 12.75, 29,
+     "Step twice a sixteenth apart. Land the second step on the beat.", "Cowgirl"}},
     {syncopation, "syncopation", "Syncopation", "Keep counting the quarter-note pulse when the steps shift offbeat.",
-     4, 2, LessonGoal::grade, 103},
+     4, 2, LessonGoal::grade, 103, {"jane jana", "Medium", "Standard", 128, 160}},
     {jacks, "jacks", "Jacks", "Lift and re-tap the same panel with the same foot.",
-     4, 3, LessonGoal::grade, 107},
+     4, 3, LessonGoal::grade, 107, {"SEXY PLANET", "Medium", "Standard", 100, 116}},
     {footswitches, "footswitches", "Footswitches", "Trade feet on the repeated arrow to set up the next step.",
-     5, 0, LessonGoal::grade, 98},
+     5, 0, LessonGoal::grade, 98, {"Reach Up", "Medium", "Standard", 156, 172,
+     "Trade feet when an Up or Down repeat shows a different foot cue."}},
     {bursts, "bursts", "Sixteenth bursts", "Fit four evenly spaced steps into a beat, then settle back into the pulse.",
-     5, 1, LessonGoal::grade, 110},
+     5, 1, LessonGoal::grade, 110, {"Get me in your sight (AMD CANCUN MIX)", "Hard", "Expert", 36, 68}},
     {phrasing, "song-phrasing", "Song phrasing", "Listen for the chorus rhythm. Match the offbeat notes to the music.",
      5, 2, LessonGoal::grade, 0, {"DEEP IN YOU", "Medium", "Standard", 56, 72},
      {"Melodic EDM (Phrasing)", "Medium", {}, 12, 36}},
     {triplets, "triplets", "Triplets", "Fit three evenly spaced steps into one beat, then return to the pulse.",
-     5, 3, LessonGoal::grade, 110},
+     5, 3, LessonGoal::grade, 110, {"iFUTURELIST(DDR VERSION)", "Hard", "Expert", 108, 124}},
     {crossoverFlow, "crossover-flow", "Crossover flow", "Read the turn early and keep alternating as you exit into new steps.",
      6, 0, LessonGoal::grade, 0, {"exotic ethnic", "Hard", "Expert", 136, 160},
      {"Melodic EDM (Crossover Flow)", "Hard", {}, 12, 36}},
@@ -63,7 +67,7 @@ constexpr std::array<Lesson, lessonCount> catalog{{
      6, 2, LessonGoal::grade, 0, {"MAX 300", "Hard", "Expert", 284, 324},
      {"Melodic EDM (Stops and Tempo)", "Hard", {}, 12, 38}},
     {stamina, "stamina", "Stamina", "Find the pulse on eighths, then keep your steps compact through the sixteenth-note stream.",
-     6, 3, LessonGoal::grade, 126},
+     6, 3, LessonGoal::grade, 126, {"DROP OUT(FROM NONSTOP MEGAMIX)", "Challenge", {}, 140, 180}},
 }};
 
 static_assert([] {
@@ -199,11 +203,13 @@ std::optional<LessonRecording> findLessonRecording(const LessonSource& source, c
     if (source.title.empty()) return {};
     constexpr double beatTolerance = .001;
     for (const auto& song : library.songs) {
-        if (!equalFolded(song.title, source.title) || song.music.empty()) continue;
+        const bool titleMatches = equalFolded(song.title, source.title)
+            || (!source.alternateTitle.empty() && equalFolded(song.title, source.alternateTitle));
+        if (!titleMatches || song.music.empty()) continue;
         for (const auto& chart : song.charts) {
-            if (chart.style != ChartStyle::single
-                || (!equalFolded(chart.difficulty, source.difficulty)
-                    && !equalFolded(chart.difficulty, source.alternateDifficulty))) continue;
+            const bool difficultyMatches = equalFolded(chart.difficulty, source.difficulty)
+                || (!source.alternateDifficulty.empty() && equalFolded(chart.difficulty, source.alternateDifficulty));
+            if (chart.style != ChartStyle::single || !difficultyMatches) continue;
             const auto atBeat = [&](double beat) {
                 return std::ranges::lower_bound(chart.notes, beat - beatTolerance, {}, [&](const Note& note) {
                     return beatAtSongTime(chart, note.at);

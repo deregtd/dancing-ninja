@@ -1336,6 +1336,29 @@ void learningTest()
     expect(fallback && fallback->bundled && fallback->first == 6'000'000 && fallback->chart.notes.size() == 24,
            "the bundled chart supplies its own slice when the installed Singles chart is unavailable");
 
+    const auto& gallops = lesson(Skill::gallops);
+    Library gallopLibrary;
+    Chart gallopChart{"Expert", 8, {{6'000'000, 6'000'000, 1}}, ChartStyle::single, {}, {{0, 0, 120}}};
+    for (int beat = 13; beat <= 28; ++beat) {
+        const auto at = beat * 500'000LL;
+        gallopChart.notes.push_back({at - 125'000, at - 125'000, 0, Subdivision::sixteenth});
+        gallopChart.notes.push_back({at, at, 3});
+    }
+    gallopChart.notes.push_back({14'500'000, 14'500'000, 2});
+    gallopLibrary.songs.push_back({});
+    auto& cowGirl = gallopLibrary.songs.back();
+    cowGirl.title = "Cowgirl";
+    cowGirl.music = "fixture.ogg";
+    cowGirl.musicDuration = 20'000'000;
+    cowGirl.charts.push_back(std::move(gallopChart));
+    const auto gallopExcerpt = lessonRecording(gallops, gallopLibrary);
+    expect(gallopExcerpt && gallopExcerpt->first == 6'375'000 && gallopExcerpt->chart.notes.size() == 32
+           && gallopExcerpt->chart.notes.back().at == 14'000'000,
+           "the Gallops excerpt recognizes the alternate title and keeps its first pickup and final landing");
+    cowGirl.music.clear();
+    expect(!lessonRecording(gallops, gallopLibrary, &bundled) && !gallopNotes.empty(),
+           "Gallops retains a generated drill when the optional recording is unavailable");
+
     Temp temp;
     const auto oldDb = temp.path / "old-records.sqlite3";
     {

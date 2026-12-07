@@ -5196,7 +5196,7 @@ private:
 
     bool lessonAvailable(const Lesson& entry) const
     {
-        return entry.source.title.empty() || lessonRecordings[static_cast<int>(entry.skill)].has_value();
+        return entry.bpm > 0 || lessonRecordings[static_cast<int>(entry.skill)].has_value();
     }
 
     float lessonColumnX(int column) const
@@ -5300,12 +5300,13 @@ private:
         if (!SDL_HasRectIntersectionFloat(&box, &lessonCards)) return;
         const bool focused = entry.skill == learningFocus;
         const bool available = lessonAvailable(entry);
+        const bool hasRecording = lessonRecordings[static_cast<int>(entry.skill)].has_value();
         const auto titleColor = focused ? selection : available ? ink : quiet;
         fill(r, box.x, box.y, box.w, box.h, focused ? SDL_Color{29, 55, 65, 255} : SDL_Color{15, 31, 46, 255});
         outline(r, box.x, box.y, box.w, box.h, focused ? selection : SDL_Color{53, 83, 99, 255}, focused ? 2 : 1);
         centeredText(r, box.x + box.w / 2, box.y + 15, 1.62f, titleColor, entry.title, 30, 179);
         const auto state = !available ? "Add song" : entry.showsLiveTiming() ? "Timing drill"
-            : entry.source.title.empty() ? "Beat drill" : "Song excerpt";
+            : hasRecording ? "Song excerpt" : "Beat drill";
         centeredText(r, box.x + box.w / 2, box.y + 46, 1.05f, quiet, state, 30, 179);
         for (int pad = 0; pad < 2; ++pad) {
             if (!participating(pad) || !players[pad].hasNamedProfile()) continue;
@@ -5379,14 +5380,20 @@ private:
             text(r, 77, 585, 1.55f, selection, selected.title);
             const auto goal = selected.goal == LessonGoal::panels ? "Hit all four panels"
                 : selected.goal == LessonGoal::holds ? "Finish all holds and hit every tap" : "B or higher";
-            text(r, 77, 609, 1.2f, ink, selected.instruction);
+            auto instruction = selected.instruction;
             std::string source;
             if (const auto& recording = lessonRecordings[static_cast<int>(selected.skill)]) {
                 const auto& song = *recording->song;
-                source = song.title + " · " + (recording->bundled ? song.artist : "Singles " + std::string(selected.source.alternateDifficulty));
-            } else if (!selected.source.title.empty()) {
-                source = std::string(selected.source.title) + " · Singles " + std::string(selected.source.alternateDifficulty);
-            } else source = number(selected.bpm) + " BPM";
+                source = song.title + " · " + (recording->bundled ? song.artist
+                    : "Singles " + std::string(selected.source.displayDifficulty()));
+                if (!recording->bundled && !selected.source.instruction.empty())
+                    instruction = selected.source.instruction;
+            } else if (selected.bpm > 0) {
+                source = number(selected.bpm) + " BPM";
+            } else {
+                source = std::string(selected.source.title) + " · Singles " + std::string(selected.source.displayDifficulty());
+            }
+            text(r, 77, 609, 1.2f, ink, instruction);
             text(r, 77, 634, 1.05f, quiet, std::string(goal) + "   ·   " + source);
         } else {
             text(r, 77, 585, 1.55f, selection, learningColumns[column].title);

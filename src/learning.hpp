@@ -25,6 +25,12 @@ enum class LessonGoal { grade, panels, holds };
 struct LessonSource {
     std::string_view title, difficulty, alternateDifficulty;
     double firstBeat{}, endBeat{};
+    std::string_view instruction{}, alternateTitle{};
+
+    std::string_view displayDifficulty() const
+    {
+        return alternateDifficulty.empty() ? difficulty : alternateDifficulty;
+    }
 };
 
 struct Lesson {

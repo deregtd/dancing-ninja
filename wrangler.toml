@@ -1,0 +1,8 @@
+name = "dancing-ninja"
+compatibility_date = "2026-12-08"
+workers_dev = true
+preview_urls = false
+
+# Cloudflare manages the existing dancing.ninja custom domain separately.
+[assets]
+directory = "./website"

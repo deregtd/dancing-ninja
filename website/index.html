@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dancing Ninja is an open-source four-panel dance game with built-in lessons, practice loops, and support for StepMania and OutFox song packs.">
+  <meta name="theme-color" content="#0a121b">
+  <link rel="canonical" href="https://dancing.ninja/">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <title>Dancing Ninja</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <a class="brand" href="#" aria-label="Dancing Ninja home">
+        <img src="assets/icon.png" width="40" height="40" alt="">
+        <span>Dancing Ninja</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#screenshots">Screenshots</a>
+        <a href="https://github.com/deregtd/dancing-ninja">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Dancing Ninja</h1>
+        <p class="intro-lead">A four-panel dance game for learning and practice.</p>
+        <p>Play your StepMania and OutFox song packs in Arcade mode, learn the basics with built-in lessons, or slow down and loop the part you keep missing. Play with a dance pad, gamepad, or keyboard.</p>
+        <a class="button" href="#downloads">Download</a>
+      </div>
+      <figure>
+        <a class="screenshot" href="assets/gameplay.webp">
+          <img src="assets/gameplay.webp" width="1600" height="896" alt="Enlarge gameplay screenshot showing a stop warning alongside the arrows and on the song timeline" fetchpriority="high">
+        </a>
+        <figcaption>Practice previews upcoming stops and tempo changes on the note stream and timeline.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section" id="downloads" aria-labelledby="downloads-heading">
+      <h2 id="downloads-heading">Downloads</h2>
+      <ul class="platforms">
+        <li>
+          <h3>macOS</h3>
+          <div class="platform-links">
+            <a href="https://github.com/deregtd/dancing-ninja/releases/latest/download/dancing-ninja-macos-arm64.zip" aria-label="Download for macOS, Apple silicon">Apple silicon</a>
+            <a href="https://github.com/deregtd/dancing-ninja/releases/latest/download/dancing-ninja-macos-x86_64.zip" aria-label="Download for macOS, Intel">Intel</a>
+          </div>
+        </li>
+        <li>
+          <h3>Windows</h3>
+          <div class="platform-links">
+            <a href="https://github.com/deregtd/dancing-ninja/releases/latest/download/dancing-ninja-windows-x86_64.zip" aria-label="Download for Windows, 64-bit">64-bit</a>
+          </div>
+        </li>
+        <li>
+          <h3>Linux</h3>
+          <div class="platform-links">
+            <a href="https://github.com/deregtd/dancing-ninja/releases/latest/download/dancing-ninja-linux-x86_64.tar.xz" aria-label="Download for Linux, x86-64">x86-64</a>
+            <a href="https://github.com/deregtd/dancing-ninja/releases/latest/download/dancing-ninja-linux-aarch64.tar.xz" aria-label="Download for Linux ARM64, including Raspberry Pi with a 64-bit OS">ARM64 / Raspberry Pi</a>
+          </div>
+        </li>
+      </ul>
+      <p class="download-notes">Raspberry Pi requires a 64-bit OS. Bring your own <code>Songs</code> folder, or try the built-in lessons first. <a href="https://github.com/deregtd/dancing-ninja/blob/main/docs/releases.md">Setup instructions</a> · <a href="https://github.com/deregtd/dancing-ninja/releases/latest">Latest release on GitHub</a></p>
+    </section>
+
+    <section class="section" id="screenshots" aria-labelledby="screenshots-heading">
+      <h2 id="screenshots-heading">Screenshots</h2>
+      <div class="gallery">
+        <figure>
+          <a class="screenshot" href="assets/learning.webp">
+            <img src="assets/learning.webp" width="1600" height="896" loading="lazy" alt="Enlarge the Learning screen, with cleared lessons and the next tier shown as locked">
+          </a>
+          <figcaption><strong>Learn step patterns.</strong> Start with timing and basic steps, then work up to crossovers and faster patterns. Each dancer keeps their own progress.</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot" href="assets/song-browser.webp">
+            <img src="assets/song-browser.webp" width="1600" height="896" loading="lazy" alt="Enlarge the song browser, with chart difficulties, note counts, and a difficulty graph">
+          </a>
+          <figcaption><strong>Browse your song packs.</strong> See chart difficulty, tempo, and patterns before picking a song.</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot" href="assets/results.webp">
+            <img src="assets/results.webp" width="1600" height="896" loading="lazy" alt="Enlarge the results screen, with a timing histogram and the Practice missed sections button">
+          </a>
+          <figcaption><strong>Review a run.</strong> See where your timing was early or late and jump straight into practicing the sections you missed.</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot" href="assets/practice.webp">
+            <img src="assets/practice.webp" width="1600" height="896" loading="lazy" alt="Enlarge the Practice screen, with a highlighted loop around missed steps on the timeline">
+          </a>
+          <figcaption><strong>Repeat a tricky section.</strong> Set a loop and rehearse it at 50–100% speed.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell site-footer">
+    <p>Dancing Ninja is free and <a href="https://github.com/deregtd/dancing-ninja">open source</a>.</p>
+    <a href="https://github.com/deregtd/dancing-ninja/issues">Report a bug or suggest a lesson</a>
+  </footer>
+</body>
+</html>

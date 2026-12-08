@@ -1,0 +1,266 @@
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("assets/BarlowSemiCondensed-SemiBold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --background: #0a121b;
+  --panel: #101e2a;
+  --border: #263b4b;
+  --text: #edf4f7;
+  --muted: #b1c2ce;
+  --link: #9ed9e8;
+  --action: #c9f18d;
+  --headings: "Barlow Semi Condensed", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.65 system-ui, sans-serif;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: .25em;
+}
+
+a:hover {
+  color: var(--text);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 5px;
+}
+
+.shell {
+  width: min(100% - 3rem, 72rem);
+  margin-inline: auto;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.header-content,
+.brand,
+nav {
+  display: flex;
+  align-items: center;
+}
+
+.header-content {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  min-height: 4.5rem;
+  padding-block: .45rem;
+}
+
+.brand {
+  gap: .65rem;
+  color: var(--text);
+  font: 600 1.25rem/1 var(--headings);
+  text-decoration: none;
+}
+
+nav {
+  gap: clamp(.85rem, 3vw, 1.75rem);
+  font-size: .9375rem;
+}
+
+nav a {
+  display: inline-block;
+  padding-block: .35rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--headings);
+  font-weight: 600;
+}
+
+h1 {
+  font-size: clamp(3.1rem, 6.2vw, 5.25rem);
+  line-height: .98;
+  letter-spacing: -.025em;
+}
+
+h2 {
+  margin-bottom: 1.2rem;
+  font-size: 2rem;
+  line-height: 1.15;
+}
+
+h3 {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+
+p,
+figure {
+  margin: 0;
+}
+
+p,
+figcaption {
+  color: var(--muted);
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(1.75rem, 4vw, 4rem);
+  padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2rem, 4vw, 3rem);
+}
+
+.intro-lead {
+  margin-block: .9rem .7rem;
+  color: var(--text);
+  font: 600 clamp(1.4rem, 2.5vw, 1.75rem)/1.2 var(--headings);
+}
+
+.button {
+  display: inline-block;
+  margin-top: 1.4rem;
+  padding: .6rem 1.2rem;
+  border-radius: .45rem;
+  background: var(--action);
+  color: #17230d;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: #dcf8b5;
+  color: #17230d;
+}
+
+.screenshot {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: #08111b;
+}
+
+.screenshot:hover {
+  border-color: var(--link);
+}
+
+.screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+figcaption {
+  margin-top: .65rem;
+  font-size: .9375rem;
+  line-height: 1.55;
+}
+
+figcaption strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.section {
+  padding-block: clamp(1.8rem, 4vw, 2.65rem);
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 1rem;
+}
+
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platforms li {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: var(--panel);
+}
+
+.platform-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .65rem;
+  margin-top: .65rem;
+}
+
+.platform-links a {
+  display: inline-block;
+  padding: .3rem .6rem;
+  border: 1px solid #365466;
+  border-radius: .35rem;
+  font-size: .9375rem;
+  text-decoration: none;
+}
+
+.platform-links a:hover {
+  border-color: var(--link);
+  background: #1b3041;
+}
+
+.download-notes {
+  margin-top: .9rem;
+  font-size: .9375rem;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 1.25rem;
+}
+
+.site-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  padding-block: 1.25rem 2rem;
+  border-top: 1px solid var(--border);
+  font-size: .9375rem;
+}
+
+@media (max-width: 48rem) {
+  .intro {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 36rem) {
+  .shell {
+    width: calc(100% - 2rem);
+  }
+
+  .platforms,
+  .gallery {
+    grid-template-columns: 1fr;
+  }
+}
